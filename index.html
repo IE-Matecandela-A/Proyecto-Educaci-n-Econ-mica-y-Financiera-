@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ahorro al Rescate - I.E. Matecandela</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Evita que la pantalla haga scroll en celulares al tocar el canvas */
+        body, html {
+            touch-action: none;
+            overflow: hidden;
+            background-color: #f0fdf4; /* Verde muy claro */
+        }
+        #gameCanvas {
+            display: block;
+            margin: 0 auto;
+            background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%); /* Cielo azul claro */
+        }
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            color: white;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="font-sans antialiased text-gray-800">
+
+    <!-- UI Header -->
+    <div class="absolute top-0 left-0 w-full p-4 flex justify-between items-center pointer-events-none z-10">
+        <div class="bg-white/90 px-4 py-2 rounded-xl shadow-md border-2 border-green-500 pointer-events-auto">
+            <h1 class="text-sm md:text-lg font-bold text-green-700">Ahorros: $<span id="scoreDisplay">0</span> / $<span id="goalDisplay">300</span></h1>
+        </div>
+        <div class="bg-white/90 px-4 py-2 rounded-xl shadow-md border-2 border-blue-500 pointer-events-auto">
+            <h1 class="text-sm md:text-lg font-bold text-blue-700">Nivel: <span id="levelDisplay">1</span></h1>
+        </div>
+        <div class="bg-white/90 px-4 py-2 rounded-xl shadow-md border-2 border-red-500 pointer-events-auto">
+            <h1 class="text-sm md:text-lg font-bold text-red-600">Vidas: <span id="livesDisplay">❤️❤️❤️</span></h1>
+        </div>
+    </div>
+
+    <!-- Banner Educativo Superior -->
+    <div class="absolute top-20 left-0 w-full px-4 flex justify-center items-center pointer-events-none z-10">
+        <div class="bg-blue-50/95 px-6 py-2 rounded-full shadow border border-blue-200 w-full max-w-3xl text-center pointer-events-auto">
+            <p class="text-xs md:text-sm font-semibold text-blue-900" id="tipText">Cargando consejo financiero...</p>
+        </div>
+    </div>
+
+    <!-- Canvas del Juego -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Pantalla de Inicio -->
+    <div id="startScreen" class="overlay">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md mx-4 text-gray-800 border-4 border-green-500 relative overflow-hidden flex flex-col items-center">
+            <div class="absolute -top-4 -right-4 bg-yellow-400 w-16 h-16 rounded-full opacity-50"></div>
+            <div class="absolute -bottom-4 -left-4 bg-green-400 w-20 h-20 rounded-full opacity-50"></div>
+            
+            <h1 class="text-3xl font-extrabold text-green-600 mb-2 text-center">Ahorro al Rescate</h1>
+            <h2 class="text-lg font-bold text-blue-800 mb-1 text-center">I.E. Matecandela</h2>
+            <h3 class="text-md font-bold text-green-700 mb-4 text-center">Proyecto de Educación Económica y Financiera</h3>
+            
+            <p class="mb-4 text-gray-600 font-medium text-center">Atrapa las monedas 🪙 para sumar ahorros y esquiva los gastos innecesarios 🍬🎮.</p>
+            <p class="mb-6 text-sm italic text-green-700 bg-green-50 p-3 rounded-lg text-center w-full">
+                "Unidos en un solo corazón, para que en el campo germine el conocimiento y la paz"
+            </p>
+            <button id="startBtn" class="w-full bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white font-bold py-3 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl">
+                ¡JUGAR AHORA!
+            </button>
+            
+            <div class="mt-5 bg-yellow-100 px-4 py-2 rounded-lg border border-yellow-300 w-full">
+                <p class="text-xs font-bold text-yellow-800 text-center uppercase tracking-wide">Juego elaborado por el docente Edgar Acevedo Aguilar</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pantalla de Fin de Juego (Derrota) -->
+    <div id="gameOverScreen" class="overlay hidden">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md mx-4 text-gray-800 border-4 border-red-500">
+            <h1 class="text-4xl font-extrabold text-red-600 mb-4">¡Cuidado!</h1>
+            <p class="text-xl mb-2">Los gastos hormiga se llevaron tus ahorros.</p>
+            <p class="text-2xl font-bold text-green-600 mb-6">Lograste ahorrar: $<span id="finalScoreLoss">0</span></p>
+            <button id="restartBtnLoss" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl">
+                Intentar de nuevo
+            </button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Victoria -->
+    <div id="victoryScreen" class="overlay hidden">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md mx-4 text-gray-800 border-4 border-yellow-400 relative overflow-hidden">
+            <h1 class="text-4xl font-extrabold text-yellow-500 mb-4">¡Misión Cumplida!</h1>
+            <p class="text-xl mb-2">Eres un verdadero Guardián de las Finanzas.</p>
+            <p class="text-2xl font-bold text-green-600 mb-6">Ahorro Total: $<span id="finalScoreWin">0</span></p>
+            <button id="restartBtnWin" class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-900 font-bold py-3 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl">
+                Jugar de nuevo
+            </button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Subir de Nivel (Pausa Educativa) -->
+    <div id="levelUpScreen" class="overlay hidden">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md mx-4 text-gray-800 border-4 border-blue-500 relative overflow-hidden">
+            <div class="absolute -top-4 -right-4 bg-yellow-400 w-16 h-16 rounded-full opacity-50"></div>
+            <h1 class="text-4xl font-extrabold text-blue-600 mb-4">¡Meta Superada!</h1>
+            <p id="levelUpMessage" class="text-base md:text-lg mb-6 font-medium text-gray-700 text-justify"></p>
+            <p class="text-lg font-bold text-green-600 mb-6">Próxima Meta: $<span id="nextGoalDisplay">700</span></p>
+            <button id="continueBtn" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl">
+                Continuar Ahorrando
+            </button>
+        </div>
+    </div>
+
+    <!-- Pantalla de Vida Extra (Concepto Financiero) -->
+    <div id="conceptScreen" class="overlay hidden">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl max-w-md mx-4 text-gray-800 border-4 border-green-500 relative overflow-hidden">
+            <h1 class="text-3xl font-extrabold text-green-600 mb-2">¡Vida Extra Obtenida! 📘</h1>
+            <h2 class="text-lg font-bold text-blue-800 mb-4">Aprende y Gana</h2>
+            <div class="bg-green-50 p-4 rounded-lg border border-green-200 mb-6">
+                <p id="conceptMessage" class="text-sm md:text-base text-gray-800 font-medium text-justify"></p>
+            </div>
+            <button id="continueConceptBtn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg transform transition active:scale-95 text-xl">
+                Entendido, continuar
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Elementos de la UI
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const goalDisplay = document.getElementById('goalDisplay'); // Nuevo: Muestra la meta actual
+        const livesDisplay = document.getElementById('livesDisplay');
+        const levelDisplay = document.getElementById('levelDisplay'); // Elemento de nivel
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const victoryScreen = document.getElementById('victoryScreen');
+        const levelUpScreen = document.getElementById('levelUpScreen'); // Nuevo
+        const levelUpMessage = document.getElementById('levelUpMessage'); // Nuevo
+        const nextGoalDisplay = document.getElementById('nextGoalDisplay'); // Nuevo
+        const startBtn = document.getElementById('startBtn');
+        const restartBtnLoss = document.getElementById('restartBtnLoss');
+        const restartBtnWin = document.getElementById('restartBtnWin');
+        const continueBtn = document.getElementById('continueBtn'); // Nuevo
+
+        // Nuevos elementos para Banner y Conceptos
+        const tipText = document.getElementById('tipText');
+        const conceptScreen = document.getElementById('conceptScreen');
+        const conceptMessage = document.getElementById('conceptMessage');
+        const continueConceptBtn = document.getElementById('continueConceptBtn');
+
+        // Variables del Juego
+        let isPlaying = false;
+        let score = 0;
+        let lives = 3;
+        let frameCount = 0;
+        
+        // Nuevas variables de niveles y dificultad
+        let level = 1;
+        const maxLevel = 5;
+        const levelGoals = [300, 700, 1200, 1800, 2500]; // Dinero necesario para pasar de nivel
+        
+        // Mensajes motivacionales y educativos formales por nivel
+        const levelMessages = [
+            "El ahorro es la parte de los ingresos que no se destina al consumo inmediato. Guardar consistentemente asegura un respaldo vital para emergencias y proyectos futuros.",
+            "Un presupuesto equilibrado es la base de la educación financiera. Identificar y priorizar necesidades sobre deseos permite redirigir el capital hacia metas a largo plazo.",
+            "La disciplina financiera genera estabilidad. Evitar el endeudamiento innecesario y controlar el gasto impulsivo fortalece tu economía personal y familiar.",
+            "La verdadera libertad financiera se planifica. El capital ahorrado hoy puede ser la base para la inversión de mañana, protegiendo tus recursos de la inflación."
+        ];
+
+        // Consejos que rotan en el banner superior (Ampliados a 17 conceptos)
+        const financialTips = [
+            "💡 Concepto Clave: La necesidad es esencial para vivir; el deseo es un gasto prescindible.",
+            "💡 ¿Sabías que? Los 'gastos hormiga' son pequeñas compras diarias que afectan drásticamente tu presupuesto mensual.",
+            "💡 Regla de Oro: Ahorra primero, gasta después. No ahorres lo que te sobra después de gastar.",
+            "💡 Educación Financiera: El presupuesto familiar es una herramienta que requiere el compromiso de todos en casa.",
+            "💡 Planificación: Establecer metas financieras a corto, mediano y largo plazo te da un propósito claro para ahorrar.",
+            "💡 Inversión vs Ahorro: Ahorrar es guardar el dinero; invertir es hacer que ese dinero trabaje para generar más valor.",
+            "💡 Regla del 50/30/20: Destina 50% a necesidades, 30% a deseos y 20% al ahorro o pago de deudas.",
+            "💡 Activos y Pasivos: Un activo pone dinero en tu bolsillo; un pasivo saca dinero de tu bolsillo. ¡Prioriza los activos!",
+            "💡 El Interés Compuesto: Es cuando los intereses de tus ahorros generan aún más intereses. ¡El tiempo es tu mejor aliado!",
+            "💡 Fondo de Emergencia: Los expertos recomiendan tener ahorrado entre 3 y 6 meses de tus gastos básicos para imprevistos.",
+            "💡 Deuda Buena vs Deuda Mala: La deuda buena financia educación o bienes; la mala paga consumo inmediato que pierde valor.",
+            "💡 Diversificación: 'No pongas todos los huevos en la misma canasta'. Divide tus ahorros para reducir riesgos.",
+            "💡 Inflación: Es el enemigo invisible. Tu ahorro debe crecer en el tiempo para no perder su poder adquisitivo.",
+            "💡 Consumo Inteligente: Antes de comprar algo costoso, aplica la regla de las 24 horas. Si mañana aún lo necesitas, considéralo.",
+            "💡 El Mejor Activo: La mejor inversión que puedes hacer a tu edad es en tu propia educación y conocimiento financiero.",
+            "💡 Ingresos Pasivos: Son aquellos dineros que recibes regularmente sin tener que dedicar tu tiempo activo a trabajarlos.",
+            "💡 Carga Financiera Sana: El total del pago de tus deudas mensuales no debería superar el 30% de tus ingresos totales."
+        ];
+        let tipIndex = 0;
+
+        // Conceptos financieros para la "Vida Extra"
+        const financialConcepts = [
+            "El Costo de Oportunidad: Es el valor de aquello a lo que renuncias al tomar una decisión. Si eliges gastar en un capricho hoy, el costo de oportunidad es la tranquilidad o el artículo de mayor valor que podrías haber comprado mañana.",
+            "La Inflación: Es el aumento generalizado de los precios en el tiempo. Tu dinero pierde valor adquisitivo si solo se guarda; por ello, la educación financiera fomenta no solo el ahorro, sino la futura inversión inteligente.",
+            "Fondo de Emergencia: Es un ahorro destinado exclusivamente a cubrir imprevistos (salud, daños en el hogar). La educación económica nos enseña que prevenir es la mejor forma de proteger el bienestar familiar.",
+            "Presupuesto de Ingresos y Egresos: Es el registro detallado del dinero que entra y sale. Mantener un balance positivo (ingresar más de lo que se gasta) es la única manera matemática de generar un ahorro real."
+        ];
+
+        let flashTimer = 0; // Para el efecto visual de perder vida
+        
+        let items = [];
+        let particles = [];
+
+        // Ajustar el canvas a la pantalla
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if(player) {
+                player.y = canvas.height - 100;
+                player.x = Math.min(player.x, canvas.width - player.width);
+            }
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // Objeto Jugador (Cerdito Superhéroe)
+        const player = {
+            x: 0,
+            y: 0,
+            width: 80,
+            height: 80,
+            speed: 8,
+            targetX: 0,
+            hitTimer: 0, // Temporizador para el parpadeo de daño
+            
+            draw() {
+                // Dibujar el Cerdito usando Canvas en lugar de imágenes externas
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                // Efecto de parpadeo si fue golpeado por un gasto
+                if (this.hitTimer > 0) {
+                    ctx.globalAlpha = (Math.floor(this.hitTimer / 5) % 2 === 0) ? 0.5 : 1;
+                    this.hitTimer--;
+                }
+
+                // Capa roja de superhéroe
+                ctx.fillStyle = '#ef4444'; // Rojo
+                ctx.beginPath();
+                ctx.moveTo(10, 30);
+                ctx.lineTo(-10, this.height);
+                ctx.lineTo(this.width + 10, this.height);
+                ctx.lineTo(this.width - 10, 30);
+                ctx.fill();
+
+                // Cuerpo del cerdito
+                ctx.fillStyle = '#fbcfe8'; // Rosa claro
+                ctx.beginPath();
+                ctx.ellipse(this.width/2, this.height/2, 35, 30, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#f472b6'; // Borde rosa más oscuro
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Orejas
+                ctx.beginPath();
+                ctx.moveTo(15, 15);
+                ctx.lineTo(25, -5);
+                ctx.lineTo(35, 15);
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.beginPath();
+                ctx.moveTo(this.width - 15, 15);
+                ctx.lineTo(this.width - 25, -5);
+                ctx.lineTo(this.width - 35, 15);
+                ctx.fill();
+                ctx.stroke();
+
+                // Hocico
+                ctx.fillStyle = '#f472b6'; // Rosa oscuro
+                ctx.beginPath();
+                ctx.ellipse(this.width/2, this.height/2 + 5, 15, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Agujeros del hocico
+                ctx.fillStyle = '#be185d';
+                ctx.beginPath();
+                ctx.arc(this.width/2 - 5, this.height/2 + 5, 3, 0, Math.PI * 2);
+                ctx.arc(this.width/2 + 5, this.height/2 + 5, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Ojos
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(this.width/2 - 12, this.height/2 - 5, 4, 0, Math.PI * 2);
+                ctx.arc(this.width/2 + 12, this.height/2 - 5, 4, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Brillo de los ojos
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(this.width/2 - 13, this.height/2 - 6, 1.5, 0, Math.PI * 2);
+                ctx.arc(this.width/2 + 11, this.height/2 - 6, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Logo S (Super-Ahorro) en el pecho
+                ctx.fillStyle = '#eab308'; // Dorado
+                ctx.font = "bold 16px Arial";
+                ctx.fillText("$", this.width/2 - 5, this.height/2 + 25);
+
+                ctx.restore();
+            },
+            
+            update() {
+                // Movimiento suave hacia el objetivo (mouse o touch)
+                const dx = this.targetX - (this.x + this.width/2);
+                this.x += dx * 0.15; // Suavizado
+                
+                // Limites de la pantalla
+                if (this.x < 0) this.x = 0;
+                if (this.x + this.width > canvas.width) this.x = canvas.width - this.width;
+            }
+        };
+
+        // Clase para los Objetos que caen (Monedas o Gastos)
+        class Item {
+            constructor() {
+                this.radius = 20;
+                this.x = Math.random() * (canvas.width - this.radius * 2) + this.radius;
+                this.y = -50;
+                
+                // La velocidad y la cantidad de gastos aumentan con el nivel
+                this.speed = Math.random() * 3 + 2 + (level * 1.5); 
+                
+                // Probabilidades de aparición
+                const rand = Math.random();
+                if (rand < 0.02) {
+                    this.type = 'knowledge'; // 2% de probabilidad de que salga el Libro (Vida extra)
+                } else {
+                    let coinProbability = 0.85 - (level * 0.1); 
+                    this.type = Math.random() < coinProbability ? 'coin' : 'expense';
+                }
+                
+                // Tipos de gastos
+                const expenseTypes = ['🍬', '🎮', '🍕', '🥤'];
+                this.expenseEmoji = expenseTypes[Math.floor(Math.random() * expenseTypes.length)];
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                if (this.type === 'coin') {
+                    // Dibujar Moneda de Oro
+                    ctx.fillStyle = '#fbbf24'; // Amarillo
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#d97706';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                    
+                    ctx.fillStyle = '#d97706';
+                    ctx.font = "bold 24px Arial";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("$", 0, 0);
+                } else if (this.type === 'knowledge') {
+                    // Dibujar Libro (Saber / Vida Extra)
+                    ctx.font = "30px Arial";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText("📘", 0, 0);
+                    
+                    // Brillo alrededor del libro
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 5, 0, Math.PI * 2);
+                    ctx.strokeStyle = "rgba(59, 130, 246, 0.5)"; // Azul brillante
+                    ctx.lineWidth = 4;
+                    ctx.stroke();
+                } else {
+                    // Dibujar Gasto (Emoji)
+                    ctx.font = "30px Arial";
+                    ctx.textAlign = "center";
+                    ctx.textBaseline = "middle";
+                    ctx.fillText(this.expenseEmoji, 0, 0);
+                }
+                
+                ctx.restore();
+            }
+
+            update() {
+                this.y += this.speed;
+            }
+        }
+
+        // Sistema de Partículas para explosiones
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.radius = Math.random() * 4 + 2;
+                this.color = color;
+                this.life = 1.0;
+            }
+            draw() {
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.globalAlpha = 1.0;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.05;
+            }
+        }
+
+        function createExplosion(x, y, type) {
+            const color = type === 'coin' ? '#fbbf24' : '#ef4444';
+            for (let i = 0; i < 15; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // Controles interactivos
+        function handleInput(e) {
+            if (!isPlaying) return;
+            let clientX;
+            if (e.type.includes('touch')) {
+                clientX = e.touches[0].clientX;
+            } else {
+                clientX = e.clientX;
+            }
+            player.targetX = clientX;
+        }
+
+        window.addEventListener('mousemove', handleInput);
+        window.addEventListener('touchmove', handleInput, { passive: false });
+        // Iniciar en el centro
+        window.addEventListener('touchstart', (e) => {
+            if(isPlaying) player.targetX = e.touches[0].clientX;
+        }, { passive: false });
+
+        // Detección de Colisiones (Rectángulo vs Círculo simplificado)
+        function checkCollision(rect, circle) {
+            // Encontrar el punto más cercano en el rectángulo al centro del círculo
+            let closestX = Math.max(rect.x, Math.min(circle.x, rect.x + rect.width));
+            let closestY = Math.max(rect.y, Math.min(circle.y, rect.y + rect.height));
+
+            // Calcular la distancia entre el centro del círculo y este punto más cercano
+            let distanceX = circle.x - closestX;
+            let distanceY = circle.y - closestY;
+
+            // Si la distancia es menor que el radio del círculo, hay colisión
+            return (distanceX * distanceX + distanceY * distanceY) < (circle.radius * circle.radius);
+        }
+
+        // Bucle Principal del Juego
+        function gameLoop() {
+            if (!isPlaying) return;
+
+            // Limpiar Canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dibujar fondo de pasto
+            ctx.fillStyle = '#86efac';
+            ctx.fillRect(0, canvas.height - 40, canvas.width, 40);
+
+            // Actualizar y dibujar jugador
+            player.update();
+            player.draw();
+
+            // Generar nuevos items (más rápido en niveles altos)
+            let spawnRate = Math.max(15, 45 - (level * 5));
+            if (frameCount % spawnRate === 0) {
+                items.push(new Item());
+            }
+
+            // Actualizar y dibujar items
+            for (let i = items.length - 1; i >= 0; i--) {
+                let item = items[i];
+                if (!item) continue; // Protección adicional de seguridad
+
+                item.update();
+                item.draw();
+
+                // Colisión con el jugador
+                if (checkCollision(player, item)) {
+                    const itemType = item.type;
+                    const itemX = item.x;
+                    const itemY = item.y;
+                    
+                    items.splice(i, 1); // Remover antes de verificar niveles
+
+                    if (itemType === 'knowledge') {
+                        lives++;
+                        createExplosion(itemX, itemY, 'coin'); // Efecto visual
+                        updateLives();
+                        showConceptScreen();
+                    } else if (itemType === 'coin') {
+                        score += 50;
+                        createExplosion(itemX, itemY, 'coin');
+                        updateScore();
+                        checkLevelUp();
+                    } else {
+                        lives--;
+                        score = Math.max(0, score - 50); // Penalización: Pierden ahorros por el gasto innecesario
+                        player.hitTimer = 30; // El jugador parpadea
+                        flashTimer = 15; // La pantalla se pone roja
+                        createExplosion(itemX, itemY, 'expense');
+                        updateScore(); // Actualiza el dinero descontado
+                        updateLives();
+                    }
+                    
+                    if (!isPlaying) break; // Si subió de nivel, detener el procesamiento este cuadro
+                    continue;
+                }
+
+                // Si sale de la pantalla
+                if (item.y - item.radius > canvas.height) {
+                    items.splice(i, 1);
+                }
+            }
+
+            // Actualizar partículas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Efecto visual de daño en pantalla
+            if (flashTimer > 0) {
+                ctx.fillStyle = `rgba(255, 0, 0, ${flashTimer / 30})`;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                flashTimer--;
+            }
+
+            // Verificar condiciones de derrota
+            if (lives <= 0) {
+                endGame(false);
+            }
+
+            if (isPlaying) {
+                frameCount++;
+                requestAnimationFrame(gameLoop);
+            }
+        } // Fin de la función gameLoop
+
+        // Sistema de Niveles y Conceptos
+        function checkLevelUp() {
+            if (level < maxLevel && score >= levelGoals[level - 1]) {
+                isPlaying = false; // Pausamos el juego para que lean el mensaje
+                levelUpMessage.innerText = levelMessages[level - 1];
+                level++;
+                updateLevel();
+                nextGoalDisplay.innerText = levelGoals[level - 1];
+                goalDisplay.innerText = levelGoals[level - 1];
+                
+                items.length = 0; // Vaciar el array
+                
+                levelUpScreen.classList.remove('hidden');
+            } else if (level === maxLevel && score >= levelGoals[maxLevel - 1]) {
+                endGame(true); // Ganas al completar el nivel 5
+            }
+        }
+
+        // Mostrar pantalla de concepto educativo
+        function showConceptScreen() {
+            isPlaying = false;
+            // Elegir un concepto aleatorio
+            const randomConcept = financialConcepts[Math.floor(Math.random() * financialConcepts.length)];
+            conceptMessage.innerText = randomConcept;
+            items.length = 0; // Limpiar pantalla para evitar golpes injustos al reanudar
+            conceptScreen.classList.remove('hidden');
+        }
+
+        // Rotar los consejos del banner
+        setInterval(() => {
+            tipIndex = (tipIndex + 1) % financialTips.length;
+            if(tipText) tipText.innerText = financialTips[tipIndex];
+        }, 8000); // Cambia cada 8 segundos
+
+        // Actualización de UI
+        function updateScore() {
+            scoreDisplay.innerText = score;
+        }
+
+        function updateLevel() {
+            if(levelDisplay) levelDisplay.innerText = level;
+        }
+
+        function updateLives() {
+            let hearts = '';
+            for(let i=0; i<lives; i++) hearts += '❤️';
+            livesDisplay.innerText = hearts || '💔';
+        }
+
+        // Funciones de Control de Juego
+        function startGame() {
+            resizeCanvas();
+            player.x = canvas.width / 2 - player.width / 2;
+            player.targetX = player.x + player.width / 2;
+            player.y = canvas.height - 100;
+            
+            score = 0;
+            lives = 3;
+            level = 1; // Reiniciar nivel
+            items = [];
+            particles = [];
+            frameCount = 0;
+            
+            goalDisplay.innerText = levelGoals[0]; // Setear meta inicial en la UI
+            
+            updateScore();
+            updateLives();
+            updateLevel(); // Reiniciar UI de Nivel
+            
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            levelUpScreen.classList.add('hidden'); // Ocultar mensaje de nivel si estaba activo
+            
+            isPlaying = true;
+            gameLoop();
+        }
+
+        // Continuar jugando después de subir de nivel
+        continueBtn.addEventListener('click', () => {
+            levelUpScreen.classList.add('hidden');
+            isPlaying = true;
+            frameCount = 0; // Reiniciar conteo para que tengan unos segundos de reacción
+            gameLoop();
+        });
+
+        // Continuar después de leer un concepto
+        continueConceptBtn.addEventListener('click', () => {
+            conceptScreen.classList.add('hidden');
+            isPlaying = true;
+            frameCount = 0;
+            gameLoop();
+        });
+
+        function endGame(isVictory) {
+            isPlaying = false;
+            if (isVictory) {
+                document.getElementById('finalScoreWin').innerText = score;
+                victoryScreen.classList.remove('hidden');
+            } else {
+                document.getElementById('finalScoreLoss').innerText = score;
+                gameOverScreen.classList.remove('hidden');
+            }
+        }
+
+        // Event Listeners de Botones
+        startBtn.addEventListener('click', startGame);
+        restartBtnLoss.addEventListener('click', startGame);
+        restartBtnWin.addEventListener('click', startGame);
+
+        // Inicialización
+        resizeCanvas();
+
+    </script>
+</body>
+</html>
